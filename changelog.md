@@ -2,6 +2,29 @@
 
 Big changes to Melyvio are listed here. The first news about each version is posted on the Telegram channel before the release goes up: https://t.me/rawxtremestudios
 
+## 2.0.0
+
+**New**
+
+- Melyvio AI. A new button above the mic on the home screen opens it. It slides away and back together with the mic
+  - Smart Mix: a queue made for you from what you play, like and skip, the time of day, and the artists you listen to. Learned on the phone only
+  - Listening streak and weekly minutes
+  - Ask Melyvio: a local chat assistant. Questions up to 100 words, about Melyvio only (features, settings, problems, your own listening). English and Hinglish. Every answer ends with how to report a mistake to the developer
+- Bluetooth and DJ speaker volume boost: when the output is an external speaker and the phone volume is at max, the sound is lifted cleanly. New switch in Settings, Player and audio
+- Support reminder: a rare popup that asks you to support the developer, with the in-app QR and a GitHub star button. It never appears in the first days, never while music is playing, and can be turned off from the popup or from Settings, Support reminder
+
+**Fixed**
+
+- The music notification no longer stays after you swipe it away, even when the app is not open. Swiping it used to restart the service and post a notification that could not be removed
+- A playlist's custom photo no longer disappears. It is now saved in the app's own storage instead of a temporary folder, and a sync can no longer replace it
+- Pinned playlists now always show at the very top of the library, above Liked, Offline and Top
+- Audio booster no longer makes the sound crack or "fat". It now uses a smooth limiter after the equalizer, and the range is a clean +9 dB at 100%
+- Volume normalization no longer hard-clips loud songs
+
+**Changed**
+
+- Version is now 2.0.0
+
 ## 1.0.1
 
 - New option in Settings, Player and audio, Misc: stop the notification and completely close the app when it is cleared from recent apps (on by default)
