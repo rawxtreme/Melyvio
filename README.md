@@ -52,7 +52,9 @@ These are the parts I would point to first.
 | Feature | What it means |
 | --- | --- |
 | **Music DNA** | Your top artists, most played songs, favourite genres, listening time for the week, and a "music personality" such as *The Night Owl* or *The Romantic Listener*. Everything is worked out on your phone from your own listening history. You can turn that history off, clear it, and share the result as an image. |
-| **Audio booster** | Adds up to 100% extra loudness on top of the phone volume. It shows your phone volume first, then a slider, and it marks a safe range so you know when you are pushing it. |
+| **Melyvio AI** | Two things in one place, both running fully on your phone. **Smart Mix** learns from what you play, like and skip, and the time of day, and builds a queue just for you. **Ask Melyvio** is a small chat assistant (up to 100 words per question) that only answers about Melyvio: how a feature works, where a setting is, why something happens, and your own listening numbers. It understands English and Hinglish. The AI button sits above the mic button on the home screen. |
+| **Audio booster** | Adds up to +9 dB of extra loudness on top of the phone volume, kept clean by a smooth limiter so it does not crack or distort. It shows your phone volume first, then a slider, and it marks a safe range so you know when you are pushing it. |
+| **Clear sound on Bluetooth and DJ speakers** | Some speakers stay quiet even at full phone volume. When you are on such a speaker and the phone volume is at max, Melyvio lifts the sound cleanly. It never touches low volumes, and you can turn it off in Settings. |
 | **Crossfade** | The next song fades in while the current one fades out. Switch it on from the player menu and choose 3, 5 or 8 seconds. When it is off, songs play normally. |
 | **Playlist backup** | Export any playlist to a file made by Melyvio, and import it later when you create a new playlist. After a reinstall or on a new phone you do not have to add your songs one by one. |
 | **A home screen that knows the time** | A greeting with your own name and photo, banner slides that start a radio when you press *Play Now*, mood chips, and a Speed dial that turns like the pages of a book. |
@@ -67,6 +69,7 @@ These are the parts I would point to first.
 - Background playback, queue, sleep timer, music alarm
 - Offline downloads
 - Music recognition (the mic button on the home screen)
+- Melyvio AI: Smart Mix, a listening streak, and a chat assistant about the app
 - Android Auto and home screen widgets
 - Gapless playback, volume normalization, equalizer
 
@@ -86,7 +89,11 @@ These are the parts I would point to first.
 
 **Sound and playback settings**
 - Pause when headphones disconnect
+- Bluetooth and DJ speaker volume boost (on by default)
 - Crossfade and booster settings in the player menu
+
+**Support**
+- A rare, polite reminder to support the developer. It can be turned off with one tap, or in Settings, Support reminder
 
 **Updates**
 - The app checks the latest GitHub release and tells you when a new version is out
@@ -202,6 +209,7 @@ Please use your own name and logo for your version, and keep the credits.
 - Android backup is switched off, so your history is not copied to cloud backups
 - All network traffic uses HTTPS
 - Playlist imports are checked before they are used: only Melyvio files, a size limit and a strict song id format
+- Melyvio AI is built into the app. It has no server and no internet access of its own: your questions and your listening never leave the phone
 
 Melyvio is an independent project. It is not affiliated with or endorsed by YouTube or Google. All music belongs to its owners.
 
@@ -229,7 +237,7 @@ If Melyvio is useful to you, a star on this repository and a share with a friend
 
 Melyvio is a solo project and I am not looking for contributors right now. Pull requests are turned off. If I want contributors later, I will say so here and on Telegram.
 
-Ideas, suggestions and bug reports are welcome on the Telegram channel. That is also where you hear about new versions first, before a release goes up, so please join:
+Ideas, suggestions and bug reports (including mistakes from Melyvio AI) are welcome on the Telegram channel. That is also where you hear about new versions first, before a release goes up, so please join:
 
 **[t.me/rawxtremestudios](https://t.me/rawxtremestudios)**
 
