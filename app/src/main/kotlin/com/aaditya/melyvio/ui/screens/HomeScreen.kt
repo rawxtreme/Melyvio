@@ -2483,6 +2483,9 @@ fun HomeScreen(
                 onRecognitionClick = {
                     navController.navigate("recognition")
                 },
+                onAiClick = {
+                    navController.navigate("ai")
+                },
             )
         }
     }

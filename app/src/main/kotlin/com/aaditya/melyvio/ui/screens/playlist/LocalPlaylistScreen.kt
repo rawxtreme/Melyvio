@@ -959,12 +959,18 @@ fun LocalPlaylistHeader(
         withContext(Dispatchers.IO) {
             when {
                 playlist.playlist.browseId == null -> {
-                    overrideThumbnail.value = uri.toString()
+                    // The crop result lives in cacheDir and gets wiped by the system, which made
+                    // the photo disappear. Copy it into permanent storage first.
+                    val stableUrl =
+                        com.aaditya.melyvio.ui.component.PlaylistBanner
+                            .persist(context, playlist.playlist.id, uri)
+                            ?: uri.toString()
+                    overrideThumbnail.value = stableUrl
                     isCustomThumbnail = true
 
                     // Update the database with the new thumbnail
                     database.query {
-                        update(playlist.playlist.copy(thumbnailUrl = uri.toString()))
+                        update(playlist.playlist.copy(thumbnailUrl = stableUrl))
                     }
                 }
 

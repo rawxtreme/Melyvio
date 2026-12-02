@@ -10,6 +10,8 @@ Big changes to Melyvio are listed here. The first news about each version is pos
   - Smart Mix: a queue made for you from what you play, like and skip, the time of day, and the artists you listen to. Learned on the phone only
   - Listening streak and weekly minutes
   - Ask Melyvio: a local chat assistant. Questions up to 100 words, about Melyvio only (features, settings, problems, your own listening). English and Hinglish. Every answer ends with how to report a mistake to the developer
+- Full screen thumbnail is now the default look in portrait, for new installs and updates alike. The cover fills the player and a frosted blur sits behind the seek bar and the play / next buttons (the blur needs Android 12 or newer, older phones get a soft dark layer instead)
+- Cinema look: new item in the player's 3-dots menu. The app turns horizontal and goes truly full screen, with the cover on the left and the synced lyrics on the right. Swipe from the top or bottom edge to show the status bar and navigation buttons for a moment; they hide again on their own. A small button at the top, or the back button, returns everything to normal
 - Bluetooth and DJ speaker volume boost: when the output is an external speaker and the phone volume is at max, the sound is lifted cleanly. New switch in Settings, Player and audio
 - Support reminder: a rare popup that asks you to support the developer, with the in-app QR and a GitHub star button. It never appears in the first days, never while music is playing, and can be turned off from the popup or from Settings, Support reminder
 

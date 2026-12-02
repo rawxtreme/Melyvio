@@ -54,6 +54,7 @@ fun BoxScope.HideOnScrollFAB(
     @DrawableRes icon: Int,
     onClick: () -> Unit,
     onRecognitionClick: (() -> Unit)? = null,
+    onAiClick: (() -> Unit)? = null,
 ) {
     val (glassLevel) = rememberPreference(FabGlassLevelKey, 1)
     val base = MaterialTheme.colorScheme.surfaceContainer
@@ -73,6 +74,25 @@ fun BoxScope.HideOnScrollFAB(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(16.dp),
         ) {
+            // Melyvio AI button sits right above the mic. It is inside the same AnimatedVisibility,
+            // so it slides away and back together with the mic.
+            if (onAiClick != null) {
+                GlassFab(
+                    size = 44.dp,
+                    shape = CircleShape,
+                    level = glassLevel,
+                    base = base,
+                    onClick = onAiClick,
+                    label = stringResource(R.string.ai_open),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ai_sparkle),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             if (onRecognitionClick != null) {
                 GlassFab(
                     size = 44.dp,

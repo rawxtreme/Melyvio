@@ -6,6 +6,7 @@
 package com.aaditya.melyvio.ui.screens
 
 import com.aaditya.melyvio.ui.screens.settings.ConnectDeveloperScreen
+import com.aaditya.melyvio.ui.screens.settings.EasterEggScreen
 import android.app.Activity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -39,6 +40,7 @@ import com.aaditya.melyvio.ui.screens.playlist.OnlinePlaylistScreen
 import com.aaditya.melyvio.ui.screens.playlist.TopPlaylistScreen
 import com.aaditya.melyvio.ui.screens.podcast.OnlinePodcastScreen
 import com.aaditya.melyvio.ui.screens.recognition.RecognitionHistoryScreen
+import com.aaditya.melyvio.ui.screens.ai.AiScreen
 import com.aaditya.melyvio.ui.screens.recognition.RecognitionScreen
 import com.aaditya.melyvio.ui.screens.search.OnlineSearchResult
 import com.aaditya.melyvio.ui.screens.search.SearchScreen
@@ -366,6 +368,10 @@ fun NavGraphBuilder.navigationBuilder(
         ConnectDeveloperScreen(navController)
     }
 
+    composable("settings/easter_egg") {
+        EasterEggScreen(navController)
+    }
+
     composable("greeting") {
         GreetingScreen(navController)
     }
@@ -399,6 +405,10 @@ fun NavGraphBuilder.navigationBuilder(
             ),
     ) {
         RecognitionScreen(navController, it.arguments?.getBoolean("autoStart") ?: false)
+    }
+
+    composable("ai") {
+        AiScreen(navController)
     }
 
     composable("recognition_history") {

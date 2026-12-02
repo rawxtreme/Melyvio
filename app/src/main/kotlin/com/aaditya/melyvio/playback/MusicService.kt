@@ -8,6 +8,7 @@
 package com.aaditya.melyvio.playback
 
 import com.aaditya.melyvio.constants.AudioBoostPercentKey
+import com.aaditya.melyvio.constants.ExternalSpeakerBoostKey
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
@@ -25,6 +26,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
+import com.aaditya.melyvio.playback.audio.OutputLimiterAudioProcessor
 import com.aaditya.melyvio.playback.audio.VolumeNormalizationAudioProcessor
 import com.aaditya.melyvio.utils.safeDataStoreEdit
 import android.net.ConnectivityManager
@@ -37,6 +39,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import androidx.core.app.ServiceCompat
 import androidx.core.content.getSystemService
@@ -393,7 +396,6 @@ class MusicService :
     private var fadingPlayer: ExoPlayer? = null
     private var isCrossfading = false
     private var crossfadeJob: Job? = null
-    private var isRunning = false
     private var mediaSession: MediaLibrarySession? = null
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
@@ -425,7 +427,63 @@ class MusicService :
     fun setAudioBoostPercent(percent: Int) {
         val value = percent.coerceIn(0, 100)
         audioBoostPercent = value
-        playerNormalizationProcessors.values.forEach { it.setBoostPercent(value) }
+        playerLimiterProcessors.values.forEach { it.setBoostPercent(value) }
+    }
+
+    // Final clean-gain + limiter stage (after the equalizer), one per player
+    private val playerLimiterProcessors = HashMap<Player, OutputLimiterAudioProcessor>()
+
+    // Extra gain (dB) for Bluetooth / DJ speakers that stay quiet even at full phone volume
+    @Volatile
+    private var outputRouteGainDb = 0.0
+
+    @Volatile
+    private var externalSpeakerBoostEnabled = true
+
+    private val volumeChangedReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
+                if (intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC) {
+                    updateOutputRouteGain()
+                }
+            }
+        }
+
+    /**
+     * Phone speaker plays loud at full volume, but many Bluetooth / DJ speakers stay quiet even with the
+     * phone volume at max. Only when the output is such an external device AND the volume is at (almost)
+     * max, lift the signal a bit. The limiter keeps it clean, and low volumes are never touched.
+     */
+    private fun updateOutputRouteGain() {
+        if (!::audioManager.isInitialized) return
+        val gainDb =
+            runCatching {
+                if (!externalSpeakerBoostEnabled) return@runCatching 0.0
+                val external =
+                    audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+                        when (device.type) {
+                            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                            AudioDeviceInfo.TYPE_HEARING_AID,
+                            AudioDeviceInfo.TYPE_USB_DEVICE,
+                            AudioDeviceInfo.TYPE_USB_HEADSET,
+                            AudioDeviceInfo.TYPE_HDMI,
+                            AudioDeviceInfo.TYPE_LINE_ANALOG,
+                            AudioDeviceInfo.TYPE_LINE_DIGITAL,
+                            -> true
+                            // 26 = TYPE_BLE_HEADSET, 27 = TYPE_BLE_SPEAKER (Bluetooth LE Audio)
+                            26, 27 -> true
+                            else -> false
+                        }
+                    }
+                val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val now = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (external && now.toDouble() / max >= 0.9) EXTERNAL_ROUTE_GAIN_DB else 0.0
+            }.getOrDefault(0.0)
+        outputRouteGainDb = gainDb
+        playerLimiterProcessors.values.forEach { it.setRouteGainDb(gainDb) }
     }
     private val playerEqualizerProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
 
@@ -587,8 +645,14 @@ class MusicService :
 
     private val audioDeviceCallback =
         object : AudioDeviceCallback() {
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                super.onAudioDevicesRemoved(removedDevices)
+                updateOutputRouteGain()
+            }
+
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
                 super.onAudioDevicesAdded(addedDevices)
+                updateOutputRouteGain()
                 val hasBluetooth =
                     addedDevices?.any {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
@@ -748,6 +812,15 @@ class MusicService :
         registerReceiver(screenStateReceiver, screenStateFilter)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                volumeChangedReceiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        updateOutputRouteGain()
 
         audioQuality = startupPrefs!![AudioQualityKey]?.let { value ->
             if (value == "VERY_HIGH") com.aaditya.melyvio.constants.AudioQuality.HIGH
@@ -759,6 +832,15 @@ class MusicService :
 
         // Collecting this flow activates the internal map that updates lyricsProviders in LyricsHelper
         lyricsHelper.preferred.collectLatest(scope) {}
+
+        // External speaker volume compensation (Settings > Player)
+        dataStore.data
+            .map { it[ExternalSpeakerBoostKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { enabled ->
+                externalSpeakerBoostEnabled = enabled
+                updateOutputRouteGain()
+            }
 
         // Audio booster: restore the saved boost and follow later changes
         dataStore.data
@@ -1252,6 +1334,13 @@ class MusicService :
     private fun createExoPlayer(prefs: Preferences? = null): ExoPlayer {
         val normalizationProcessor = VolumeNormalizationAudioProcessor()
         val eqProcessor = CustomEqualizerAudioProcessor()
+        val limiterProcessor =
+            OutputLimiterAudioProcessor().apply {
+                setBoostPercent(audioBoostPercent)
+                setRouteGainDb(outputRouteGainDb)
+            }
+        // positive normalization gain is applied after the EQ, inside the limiter stage
+        normalizationProcessor.makeupSink = { limiterProcessor.setMakeupLinear(it) }
 
         val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
@@ -1277,7 +1366,7 @@ class MusicService :
                 .setMediaSourceFactory(
                     createMediaSourceFactory(normalizationProcessor) { createdPlayer },
                 )
-                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, silenceProcessor, useAudioTrackPlaybackParams))
+                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, limiterProcessor, silenceProcessor, useAudioTrackPlaybackParams))
                 .setLoadControl(
                     // Start playback once ~750ms is buffered (media3's default is 1000ms) so first
                     // audio is audible a touch sooner. min/max/after-rebuffer match the media3 1.x
@@ -1303,7 +1392,7 @@ class MusicService :
         createdPlayer = player
 
         playerNormalizationProcessors[player] = normalizationProcessor
-        normalizationProcessor.setBoostPercent(audioBoostPercent)
+        playerLimiterProcessors[player] = limiterProcessor
         playerSilenceProcessors[player] = silenceProcessor
         playerEqualizerProcessors[player] = eqProcessor
         equalizerService.addAudioProcessor(eqProcessor)
@@ -3920,6 +4009,7 @@ class MusicService :
     private fun createRenderersFactory(
         normalizationProcessor: VolumeNormalizationAudioProcessor,
         eqProcessor: CustomEqualizerAudioProcessor,
+        limiterProcessor: OutputLimiterAudioProcessor,
         silenceProcessor: SilenceDetectorAudioProcessor,
         useAudioTrackPlaybackParams: Boolean,
     ) = object : DefaultRenderersFactory(this) {
@@ -3980,6 +4070,7 @@ class MusicService :
                     arrayOf(
                         normalizationProcessor,
                         eqProcessor,
+                        limiterProcessor,
                         silenceProcessor,
                     ),
                     SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
@@ -4221,6 +4312,7 @@ class MusicService :
         } catch (e: Exception) {
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+        runCatching { unregisterReceiver(volumeChangedReceiver) }
         castConnectionHandler?.release()
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
@@ -4258,6 +4350,7 @@ class MusicService :
         releaseExoPlayer(player)
         scope.cancel()
         super.onDestroy()
+        runCatching { getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
         shutdownDeferred.complete(Unit)
         if (killProcessOnDestroy) {
             // All cleanup is done above; this removes the notification and fully closes the app.
@@ -4300,6 +4393,13 @@ class MusicService :
             }
             return
         }
+        if (::player.isInitialized && !player.isPlaying) {
+            // Nothing is playing and the user closed the app: remove the notification for good.
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            runCatching { getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
+            runCatching { pauseAllPlayersAndStopSelf() }.onFailure { stopSelf() }
+            return
+        }
         super.onTaskRemoved(rootIntent)
     }
 
@@ -4339,6 +4439,27 @@ class MusicService :
             if (!ensureForegroundWithLatestNotificationOrStop()) {
                 return START_NOT_STICKY
             }
+            // If nothing is playing, don't keep a stale "ongoing" notification pinned in the
+            // foreground. Detach it so the user can always swipe it away.
+            if (::player.isInitialized && !player.isPlaying && !player.playWhenReady) {
+                val emptyQueue = player.mediaItemCount == 0
+                runCatching {
+                    ServiceCompat.stopForeground(
+                        this,
+                        if (emptyQueue) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH,
+                    )
+                }
+                if (emptyQueue) {
+                    // Blank "Music player" placeholder must never linger when there is no song.
+                    latestMediaNotification = null
+                }
+            }
+        }
+
+        if (isNotificationDismissal) {
+            val result = super.onStartCommand(intent, flags, startId)
+            handleNotificationDismissed()
+            return result
         }
 
         when (intent?.action) {
@@ -4572,6 +4693,23 @@ class MusicService :
                 Timber.tag(TAG).e(t, "Failed to start alarm playback")
             }
         }
+    }
+
+    /**
+     * The user swiped the media notification away. Media3 delivers this as a (foreground) service
+     * start, which on a fresh process makes [onCreate] post a fallback notification. If nothing is
+     * playing, remove every trace of the notification and stop, otherwise it keeps coming back
+     * and cannot be dismissed.
+     */
+    private fun handleNotificationDismissed() {
+        if (::player.isInitialized && player.isPlaying) return
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+        runCatching { getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
+        latestMediaNotification = null
+        if (::player.isInitialized) {
+            runCatching { player.pause() }
+        }
+        stopSelf()
     }
 
     private fun handleForegroundServiceStartNotAllowed(error: Throwable?) {
@@ -4941,6 +5079,7 @@ class MusicService :
 
     private fun releaseExoPlayer(player: ExoPlayer) {
         playerNormalizationProcessors.remove(player)
+        playerLimiterProcessors.remove(player)
         playerSilenceProcessors.remove(player)
         playerEqualizerProcessors.remove(player)?.let(equalizerService::removeAudioProcessor)
         player.release()
@@ -4971,6 +5110,8 @@ class MusicService :
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
 
+        /** Extra gain for Bluetooth / DJ speakers when the phone volume is at max. */
+        private const val EXTERNAL_ROUTE_GAIN_DB = 6.0
         private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 15_000L
         private const val INITIAL_BUFFER_RECOVERY_POSITION_MS = 5_000L
         private const val TAG = "MusicService"

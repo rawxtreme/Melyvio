@@ -191,8 +191,20 @@ fun LibraryPlaylistsScreen(
         showDownloadedPlaylist,
         showTopPlaylists,
         topSize,
+        pinnedPlaylistIds,
     ) {
         buildList {
+            // Pinned playlists always come first, above Liked / Downloaded / Top.
+            val pinned = filteredPlaylists.distinctBy { it.id }.filter { it.id in pinnedPlaylistIds }
+            pinned.forEach { playlist ->
+                add(
+                    VisiblePlaylistItem(
+                        key = playlist.id,
+                        playlist = playlist,
+                        autoPlaylist = false,
+                    ),
+                )
+            }
             if (showLikedPlaylist) {
                 add(
                     VisiblePlaylistItem(
@@ -225,6 +237,7 @@ fun LibraryPlaylistsScreen(
             }
             filteredPlaylists
                 .distinctBy { it.id }
+                .filter { it.id !in pinnedPlaylistIds }
                 .forEach { playlist ->
                     add(
                         VisiblePlaylistItem(

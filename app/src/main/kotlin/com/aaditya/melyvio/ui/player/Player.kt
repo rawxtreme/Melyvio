@@ -236,10 +236,9 @@ fun BottomSheetPlayer(
         mutableStateOf(false)
     }
 
-    val playerBackground by rememberEnumPreference(
-        key = PlayerBackgroundStyleKey,
-        defaultValue = PlayerBackgroundStyle.DEFAULT,
-    )
+    // BLUR-like colours when the cover is shown full screen (dark picture behind the controls)
+    val playerBackground = rememberEffectivePlayerBackground()
+    val isFullArt = rememberIsFullArtThumbnail()
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT,
@@ -282,7 +281,8 @@ fun BottomSheetPlayer(
             if (isFullScreen && hideStatusBarOnFullscreen) {
                 insetsController.hide(WindowInsetsCompat.Type.statusBars())
                 insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
+            } else if (!CinemaMode.enabled.value) {
+                // (not while Cinema look is on: it keeps the system bars hidden)
                 insetsController.show(WindowInsetsCompat.Type.statusBars())
             }
 
@@ -297,7 +297,9 @@ fun BottomSheetPlayer(
             if (window != null) {
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 insetsController.isAppearanceLightStatusBars = !useDarkTheme
-                insetsController.show(WindowInsetsCompat.Type.statusBars())
+                if (!CinemaMode.enabled.value) {
+                    insetsController.show(WindowInsetsCompat.Type.statusBars())
+                }
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
@@ -838,7 +840,14 @@ fun BottomSheetPlayer(
                         .fillMaxSize()
                         .background(bottomSheetBackgroundColor),
             ) {
-                when (playerBackground) {
+                if (isFullArt) {
+                    FullArtBackground(
+                        thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                        lyricsMode = showInlineLyrics,
+                        modifier = Modifier.alpha(backgroundAlpha),
+                    )
+                }
+                when (if (isFullArt) null else playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
                         AnimatedContent(
                             targetState = mediaMetadata?.thumbnailUrl,
@@ -1669,6 +1678,7 @@ fun BottomSheetPlayer(
                                     sliderPositionProvider = sliderPositionProvider,
                                     modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                     isPlayerExpanded = isExpandedProvider,
+                                    fullArtMode = isFullArt,
                                 )
                             }
                         }

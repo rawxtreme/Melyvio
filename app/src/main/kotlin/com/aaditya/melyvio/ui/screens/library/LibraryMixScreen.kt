@@ -69,6 +69,7 @@ import com.aaditya.melyvio.constants.LibraryViewType
 import com.aaditya.melyvio.constants.MixSortDescendingKey
 import com.aaditya.melyvio.constants.MixSortType
 import com.aaditya.melyvio.constants.MixSortTypeKey
+import com.aaditya.melyvio.constants.PinnedPlaylistsKey
 import com.aaditya.melyvio.constants.ShowDownloadedPlaylistKey
 import com.aaditya.melyvio.constants.ShowLikedPlaylistKey
 import com.aaditya.melyvio.constants.ShowTopPlaylistKey
@@ -255,7 +256,8 @@ fun LibraryMixScreen(
 
     val searchableItems = if (normalizedQuery.isBlank()) allItems else allItems + songs.value
 
-    val filteredItems = remember(searchableItems, normalizedQuery, collator) {
+    val (pinnedPlaylistIds) = rememberPreference(PinnedPlaylistsKey, emptySet<String>())
+    val filteredItems = remember(searchableItems, normalizedQuery, collator, pinnedPlaylistIds) {
         val matchedItems =
             searchableItems.filter { item ->
                 when (item) {
@@ -275,7 +277,10 @@ fun LibraryMixScreen(
             }
 
         if (normalizedQuery.isBlank()) {
-            matchedItems.distinctBy { it.id }
+            // pinned playlists always float to the very top
+            matchedItems
+                .distinctBy { it.id }
+                .sortedByDescending { it is Playlist && it.id in pinnedPlaylistIds }
         } else {
             matchedItems
                 .sortedWith { first, second ->

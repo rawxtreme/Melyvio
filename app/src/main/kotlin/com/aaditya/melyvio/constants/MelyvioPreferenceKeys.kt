@@ -34,3 +34,15 @@ val PinnedPlaylistsKey = stringSetPreferencesKey("pinnedPlaylists")
 
 /** Extra loudness added on top of the system volume, in percent (0 to 100). */
 val AudioBoostPercentKey = intPreferencesKey("audioBoostPercent")
+
+/** Lifts the volume on Bluetooth / DJ speakers that stay quiet at max phone volume. */
+val ExternalSpeakerBoostKey = booleanPreferencesKey("externalSpeakerBoost")
+
+/** "Support the developer" reminder: on/off in Settings, plus what it needs to stay rare. */
+val SupportPopupEnabledKey = booleanPreferencesKey("supportPopupEnabled")
+val SupportPopupFirstSeenKey = longPreferencesKey("supportPopupFirstSeen")
+val SupportPopupLastShownKey = longPreferencesKey("supportPopupLastShown")
+val SupportPopupOpensKey = intPreferencesKey("supportPopupOpens")
+
+/** Which friend opened the Easter egg on this phone ("" = nobody). */
+val EasterEggFriendKey = stringPreferencesKey("easterEggFriend")

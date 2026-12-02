@@ -36,6 +36,7 @@ import com.aaditya.melyvio.db.entities.Event
 import com.aaditya.melyvio.db.entities.EventWithSong
 import com.aaditya.melyvio.db.entities.FormatEntity
 import com.aaditya.melyvio.db.entities.LyricsEntity
+import com.aaditya.melyvio.db.entities.EventLite
 import com.aaditya.melyvio.db.entities.PlayCountEntity
 import com.aaditya.melyvio.db.entities.Playlist
 import com.aaditya.melyvio.db.entities.PlaylistEntity
@@ -1497,6 +1498,13 @@ interface DatabaseDao {
         lastMondayStart: LocalDateTime,
     ): Flow<List<EventWithSong>>
 
+    /** Newest listening events since [from] (no joins, cheap). Used by Melyvio AI. */
+    @Query("SELECT songId, timestamp, playTime FROM event WHERE timestamp > :from ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun recentEventsLite(
+        from: LocalDateTime,
+        limit: Int = 6000,
+    ): List<EventLite>
+
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
@@ -1924,7 +1932,13 @@ interface DatabaseDao {
             playlistEntity.copy(
                 name = playlistItem.title,
                 browseId = playlistItem.id,
-                thumbnailUrl = playlistItem.thumbnail,
+                // Never overwrite a user's own custom cover with the remote one during sync.
+                thumbnailUrl =
+                    if (playlistEntity.thumbnailUrl?.startsWith("content://") == true) {
+                        playlistEntity.thumbnailUrl
+                    } else {
+                        playlistItem.thumbnail
+                    },
                 isEditable = playlistItem.isEditable,
                 remoteSongCount = playlistItem.songCountText?.let { Regex("""\d+""").find(it)?.value?.toIntOrNull() },
                 playEndpointParams = playlistItem.playEndpoint?.params,

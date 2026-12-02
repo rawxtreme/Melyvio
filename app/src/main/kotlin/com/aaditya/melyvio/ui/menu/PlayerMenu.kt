@@ -5,6 +5,7 @@
 
 package com.aaditya.melyvio.ui.menu
 
+import com.aaditya.melyvio.ui.player.CinemaMode
 import com.aaditya.melyvio.ui.component.AudioBoosterDialog
 import com.aaditya.melyvio.ui.component.CrossfadeDialog
 import com.aaditya.melyvio.constants.CrossfadeEnabledKey
@@ -365,6 +366,21 @@ fun PlayerMenu(
                                     .makeText(context, R.string.link_copied, android.widget.Toast.LENGTH_SHORT)
                                     .show()
                                 onDismiss()
+                            },
+                        ),
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_cinema),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.cinema_look),
+                            onClick = {
+                                onDismiss()
+                                CinemaMode.enter()
                             },
                         ),
                         NewAction(

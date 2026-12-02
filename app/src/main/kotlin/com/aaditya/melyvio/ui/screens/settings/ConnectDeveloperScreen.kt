@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,8 @@ import com.aaditya.melyvio.ui.component.IconButton
 import com.aaditya.melyvio.ui.utils.backToMain
 
 private const val TELEGRAM_URL = "https://t.me/rawxtremestudios"
+private const val INSTAGRAM_URL = "https://www.instagram.com/carryon.aditya"
+private const val INSTAGRAM_URL_2 = "https://www.instagram.com/i.rawxtreme"
 
 /** Plain, calm page: where to follow Melyvio updates (Telegram). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,6 +162,52 @@ fun ConnectDeveloperScreen(navController: NavController) {
         Spacer(Modifier.height(10.dp))
         Text(
             text = "t.me/rawxtremestudios",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(
+            onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, INSTAGRAM_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, errorText, Toast.LENGTH_SHORT).show()
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) {
+            Icon(painterResource(R.drawable.instagram), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.connect_dev_instagram_button), fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "instagram.com/carryon.aditya",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(
+            onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, INSTAGRAM_URL_2.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, errorText, Toast.LENGTH_SHORT).show()
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) {
+            Icon(painterResource(R.drawable.instagram), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.connect_dev_instagram_button_2), fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "instagram.com/i.rawxtreme",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )

@@ -91,6 +91,28 @@ object PlaylistBanner {
             }.getOrNull()
         }
 
+    /**
+     * Copies an already-cropped image (e.g. UCrop output living in cache) into permanent app
+     * storage so it is never wiped by cache cleanup. Returns the stable thumbnail url.
+     */
+    suspend fun persist(
+        context: Context,
+        playlistId: String,
+        source: Uri,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = File(context.filesDir, DIR).apply { mkdirs() }
+                dir.listFiles { f -> f.name.startsWith(playlistId + "_") }?.forEach { it.delete() }
+                val file = File(dir, playlistId + "_" + System.currentTimeMillis() + ".jpg")
+                context.contentResolver.openInputStream(source)?.use { input ->
+                    file.outputStream().use { out -> input.copyTo(out) }
+                } ?: return@runCatching null
+                if (file.length() == 0L) return@runCatching null
+                FileProvider.getUriForFile(context, context.packageName + ".FileProvider", file).toString()
+            }.getOrNull()
+        }
+
     suspend fun deleteFile(
         context: Context,
         thumbnailUrl: String?,

@@ -64,6 +64,8 @@
     <!-- Player and audio -->
     <string name="pause_on_headphone_unplug">Pause when headphones disconnect</string>
     <string name="pause_on_headphone_unplug_desc">Stop playback if wired or Bluetooth headphones are removed</string>
+    <string name="external_speaker_boost">Bluetooth / DJ speaker volume boost</string>
+    <string name="external_speaker_boost_desc">When your phone volume is at max on a Bluetooth or external speaker that still sounds quiet, lift the sound cleanly. Never touches low volumes.</string>
 
     <!-- Playlist banner + pin -->
     <string name="banner_add">Add custom banner</string>
@@ -162,6 +164,8 @@
     <string name="connect_dev_item4">Announcements and polls</string>
     <string name="connect_dev_button">Open Telegram</string>
     <string name="connect_dev_error">Could not open the link</string>
+    <string name="connect_dev_instagram_button">Instagram (carryon.aditya)</string>
+    <string name="connect_dev_instagram_button_2">Instagram (i.rawxtreme)</string>
 
     <!-- Playlist export / import -->
     <string name="export_help">Save a backup of this playlist. If you ever uninstall and install Melyvio again, create a new playlist and choose Import playlist. All your songs come back, so you do not have to add them one by one.</string>
@@ -188,4 +192,50 @@
     <string name="import_failed_intro">These songs could not be added. Search for them and add them yourself:</string>
     <string name="import_done_button">Done</string>
     <string name="import_tip">Tip: to restore an exported playlist, create a new playlist. The import option is there.</string>
+    <!-- Melyvio AI -->
+    <string name="ai_title">Melyvio AI</string>
+    <string name="ai_open">Melyvio AI</string>
+    <string name="ai_tab_for_you">For you</string>
+    <string name="ai_tab_ask">Ask Melyvio</string>
+    <string name="ai_smart_mix">Smart Mix</string>
+    <string name="ai_smart_mix_desc">Picked from what you play, like and skip, and the time of day. Learned on your phone only.</string>
+    <string name="ai_play_mix">Play Smart Mix</string>
+    <string name="ai_refresh_mix">Refresh</string>
+    <string name="ai_mix_empty">Play and like a few songs first. Smart Mix needs a little listening to learn your taste.</string>
+    <string name="ai_loading">Learning your taste</string>
+    <string name="ai_streak_title">Listening streak</string>
+    <string name="ai_streak_days">%1$d day(s) in a row</string>
+    <string name="ai_week_minutes">%1$d min this week</string>
+    <string name="ai_chat_hint">Ask about Melyvio (max 100 words)</string>
+    <string name="ai_chat_words">%1$d/%2$d words</string>
+    <string name="ai_chat_send">Send</string>
+    <string name="ai_chat_clear">Clear chat</string>
+    <string name="ai_chat_thinking">Thinking</string>
+    <string name="ai_chat_try_asking">Try asking</string>
+    <string name="ai_privacy_note">Melyvio AI runs on your phone. Nothing you type or listen to is sent anywhere.</string>
+    <string name="ai_report_error">Could not open Telegram</string>
+
+    <!-- Support popup -->
+    <string name="support_popup_title">Enjoying Melyvio?</string>
+    <string name="support_popup_body">Melyvio is free, has no ads and is built by one developer. If you like it, please consider supporting the developer.</string>
+    <string name="support_popup_support">Support (QR)</string>
+    <string name="support_popup_star">Star on GitHub</string>
+    <string name="support_popup_later">Maybe later</string>
+    <string name="support_popup_never">Don\'t show again</string>
+    <string name="support_popup_setting">Support reminder</string>
+    <string name="support_popup_setting_desc">Now and then, remind me to support the developer. It is shown rarely and never while music is playing.</string>
+    <!-- Player look -->
+    <string name="player_thumbnail_style">Player thumbnail style</string>
+    <string name="thumbnail_style_square">Square box</string>
+    <string name="thumbnail_style_fullscreen">Full screen</string>
+    <string name="cinema_look">Cinema look</string>
+    <string name="cinema_exit">Exit cinema look</string>
+    <!-- Easter egg -->
+    <string name="easter_egg_title">Easter egg</string>
+    <string name="easter_egg_summary">A little surprise, if you have the password</string>
+    <string name="easter_egg_prompt">Enter your password. You have received it from the developer.</string>
+    <string name="easter_egg_hint">Password</string>
+    <string name="easter_egg_wrong">That is not the right password. Ask the developer.</string>
+    <string name="easter_egg_unlock">Unlock</string>
+    <string name="best_friends_title">Best friends of developer ❤️</string>
 </resources>

@@ -401,6 +401,14 @@ enum class PlayerBackgroundStyle {
     BLUR,
 }
 
+/** SQUARE = classic square cover box. FULLSCREEN = the cover fills the whole player. */
+enum class PlayerThumbnailStyle {
+    SQUARE,
+    FULLSCREEN,
+}
+
+val PlayerThumbnailStyleKey = stringPreferencesKey("playerThumbnailStyle")
+
 val TopSize = stringPreferencesKey("topSize")
 val HistoryDuration = floatPreferencesKey("historyDuration")
 

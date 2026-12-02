@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +38,10 @@ import com.aaditya.melyvio.ui.component.BouncingCoffeeLeading
 import com.aaditya.melyvio.ui.component.IconButton
 import com.aaditya.melyvio.ui.component.Material3SettingsGroup
 import com.aaditya.melyvio.ui.component.Material3SettingsItem
+import com.aaditya.melyvio.constants.EasterEggFriendKey
+import com.aaditya.melyvio.constants.SupportPopupEnabledKey
 import com.aaditya.melyvio.ui.utils.backToMain
+import com.aaditya.melyvio.utils.rememberPreference
 import com.aaditya.melyvio.utils.Updater
 import androidx.compose.runtime.remember
 
@@ -60,6 +64,9 @@ fun SettingsScreen(
             false
         }
     }
+
+    val (supportReminder, onSupportReminderChange) = rememberPreference(SupportPopupEnabledKey, true)
+    val (easterEggFriendId) = rememberPreference(EasterEggFriendKey, "")
 
     Column(
         Modifier
@@ -231,10 +238,60 @@ fun SettingsScreen(
                 )
                 add(
                     Material3SettingsItem(
+                        icon = painterResource(R.drawable.lock),
+                        title = { Text(stringResource(R.string.easter_egg_title)) },
+                        description = { Text(stringResource(R.string.easter_egg_summary)) },
+                        onClick = { navController.navigate("settings/easter_egg") }
+                    )
+                )
+                // Shown only after a friend opened the Easter egg, and only that friend's Instagram
+                EasterEggFriends.byId(easterEggFriendId)?.let { friend ->
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.favorite),
+                            title = { Text(stringResource(R.string.best_friends_title)) },
+                            description = { Text(friend.name) },
+                            onClick = { navController.navigate("settings/easter_egg") }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.instagram),
+                            title = { Text("Instagram") },
+                            description = { Text(friend.instagramHandle) },
+                            onClick = { EasterEggFriends.openInstagram(context, friend) }
+                        )
+                    )
+                }
+                add(
+                    Material3SettingsItem(
                         leadingContent = { BouncingCoffeeLeading() },
                         title = { Text(stringResource(R.string.donate_title)) },
                         description = { Text(stringResource(R.string.donate_settings_summary)) },
                         onClick = { navController.navigate("settings/donate") }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.favorite),
+                        title = { Text(stringResource(R.string.support_popup_setting)) },
+                        description = { Text(stringResource(R.string.support_popup_setting_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = supportReminder,
+                                onCheckedChange = onSupportReminderChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (supportReminder) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onSupportReminderChange(!supportReminder) }
                     )
                 )
                 if (BuildConfig.UPDATER_AVAILABLE && latestVersionName != BuildConfig.BASE_VERSION_NAME) {

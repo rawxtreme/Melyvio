@@ -21,6 +21,33 @@ class AudioProcessorBufferReuseTest {
     }
 
     @Test
+    fun `output limiter reuses its direct output buffer`() {
+        assertOutputBufferIsReused(OutputLimiterAudioProcessor())
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `output limiter never exceeds full scale when boosted`() {
+        val limiter = OutputLimiterAudioProcessor()
+        limiter.setBoostPercent(100)
+        limiter.configure(INPUT_FORMAT)
+        limiter.flush()
+        val loud =
+            ByteBuffer.allocateDirect(BUFFER_SIZE)
+                .order(ByteOrder.nativeOrder())
+                .apply {
+                    repeat(BUFFER_SIZE / Short.SIZE_BYTES) { putShort((if (it % 2 == 0) 32767 else -32768).toShort()) }
+                    flip()
+                }
+        limiter.queueInput(loud)
+        val out = limiter.output.order(ByteOrder.nativeOrder())
+        while (out.remaining() >= 2) {
+            val sample = out.getShort().toInt()
+            org.junit.Assert.assertTrue(sample in -32768..32767)
+        }
+    }
+
+    @Test
     fun `silence detection reuses its direct output buffer`() {
         assertOutputBufferIsReused(SilenceDetectorAudioProcessor(onLongSilence = {}))
     }

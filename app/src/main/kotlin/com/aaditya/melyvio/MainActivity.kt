@@ -190,6 +190,8 @@ import com.aaditya.melyvio.ui.component.BottomSheetMenu
 import com.aaditya.melyvio.ui.component.BottomSheetPage
 import com.aaditya.melyvio.ui.component.LocalBottomSheetPageState
 import com.aaditya.melyvio.ui.component.LocalMenuState
+import com.aaditya.melyvio.ui.component.SupportDeveloperPopupHost
+import com.aaditya.melyvio.ui.player.CinemaLookHost
 import com.aaditya.melyvio.ui.component.rememberBottomSheetState
 import com.aaditya.melyvio.ui.component.shimmer.ShimmerTheme
 import com.aaditya.melyvio.ui.menu.YouTubeSongMenu
@@ -1297,6 +1299,12 @@ class MainActivity : FragmentActivity() {
                         state = LocalMenuState.current,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
+
+                    // Rare, polite "support the developer" reminder (can be turned off in Settings)
+                    SupportDeveloperPopupHost(navController)
+
+                    // Cinema look (horizontal cover + lyrics), opened from the player's 3-dots menu
+                    CinemaLookHost()
 
                     // loading screen + result of "Import playlist"
                     PlaylistImportHost()

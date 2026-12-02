@@ -131,6 +131,7 @@ import com.aaditya.melyvio.constants.LyricsTextPositionKey
 import com.aaditya.melyvio.constants.LyricsTextSizeKey
 import com.aaditya.melyvio.constants.PlayerBackgroundStyle
 import com.aaditya.melyvio.constants.PlayerBackgroundStyleKey
+import com.aaditya.melyvio.ui.player.rememberEffectivePlayerBackground
 import com.aaditya.melyvio.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.aaditya.melyvio.lyrics.LyricsEntry
 import com.aaditya.melyvio.lyrics.LyricsUtils.findCurrentLineIndex
@@ -211,10 +212,7 @@ fun OriginalLyrics(
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
     val lyrics = remember(lyricsEntity) { lyricsEntity?.lyrics?.trim() }
 
-    val playerBackground by rememberEnumPreference(
-        key = PlayerBackgroundStyleKey,
-        defaultValue = PlayerBackgroundStyle.DEFAULT,
-    )
+    val playerBackground = rememberEffectivePlayerBackground()
 
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
     val isSystemInDarkTheme = isSystemInDarkTheme()
