@@ -31,7 +31,7 @@ junit = "4.13.2"
 timber = "5.0.1"
 materialKolor = "5.0.1"
 kuromojiIpadic = "0.9.0"
-innertubex = "v0.7.0"
+innertubex = "80d933cd5642c50f8c4e6ae2f1af14a0e8a2f392"
 tinypinyin = "2.0.3"
 protobuf = "4.36.2"
 
