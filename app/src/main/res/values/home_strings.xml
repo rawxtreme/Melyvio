@@ -238,4 +238,10 @@
     <string name="easter_egg_wrong">That is not the right password. Ask the developer.</string>
     <string name="easter_egg_unlock">Unlock</string>
     <string name="best_friends_title">Best friends of developer ❤️</string>
+    <!-- Video -->
+    <string name="video_mode_music">Music</string>
+    <string name="video_mode_video">Video</string>
+    <string name="video_unavailable">Video isn\'t available for this song</string>
+    <string name="video_unavailable_reason">Video isn\'t available: %1$s</string>
+    <string name="video_exit_fullscreen">Exit full screen video</string>
 </resources>

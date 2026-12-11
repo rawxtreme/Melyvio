@@ -68,8 +68,8 @@ android {
         applicationId = applicationIdOverride ?: baseApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
         val baseVersionName = requireNotNull(versionName)
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
         buildCommit?.let { versionName = "$baseVersionName+$it" }
@@ -122,8 +122,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Real key if keystore.properties exists, otherwise this computer's own debug key
-            // (fine for testing; create keystore.properties for a real release).
+            // Real key if keystore.properties exists, otherwise this computer's own debug key..
             signingConfig =
                 if (hasReleaseSigning) {
                     signingConfigs.getByName("release")

@@ -192,6 +192,7 @@ import com.aaditya.melyvio.ui.component.LocalBottomSheetPageState
 import com.aaditya.melyvio.ui.component.LocalMenuState
 import com.aaditya.melyvio.ui.component.SupportDeveloperPopupHost
 import com.aaditya.melyvio.ui.player.CinemaLookHost
+import com.aaditya.melyvio.ui.player.VideoFullscreenHost
 import com.aaditya.melyvio.ui.component.rememberBottomSheetState
 import com.aaditya.melyvio.ui.component.shimmer.ShimmerTheme
 import com.aaditya.melyvio.ui.menu.YouTubeSongMenu
@@ -1305,6 +1306,9 @@ class MainActivity : FragmentActivity() {
 
                     // Cinema look (horizontal cover + lyrics), opened from the player's 3-dots menu
                     CinemaLookHost()
+
+                    // Horizontal full screen video, opened from the maximise button while a video plays
+                    VideoFullscreenHost()
 
                     // loading screen + result of "Import playlist"
                     PlaylistImportHost()

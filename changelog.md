@@ -2,6 +2,17 @@
 
 Big changes to Melyvio are listed here. The first news about each version is posted on the Telegram channel before the release goes up: https://t.me/rawxtremestudios
 
+## 2.0.1
+
+**New**
+
+- Video: a Music | Video switch under "Now playing". Music stays the default. Video plays the official music video (up to 720p) inside the player and keeps your place in the song. The maximise button opens a horizontal full screen video, without lyrics, with a small close button on top. Songs that have no music video keep playing as music
+
+**Changed**
+
+- Updated the stream extraction library to a newer version, which also adds video streams
+- Version is now 2.0.1
+
 ## 2.0.0
 
 **New**

@@ -77,6 +77,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
 import java.io.FilterInputStream
 import java.io.InputStream
@@ -2930,6 +2931,11 @@ object YouTube {
             cpn = cpn,
         )
     }
+
+    suspend fun watchNextJson(videoId: String): Result<JsonObject> =
+        runCatching {
+            innerTube.next(WEB_REMIX, videoId, null, null, null, null).body<JsonObject>()
+        }
 
     suspend fun next(
         endpoint: WatchEndpoint,

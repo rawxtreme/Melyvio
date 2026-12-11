@@ -6,6 +6,7 @@ import com.aaditya.melyvio.innertube.YouTube
 import com.aaditya.melyvio.innertube.models.Thumbnail
 import com.aaditya.melyvio.innertube.models.Thumbnails
 import com.aaditya.melyvio.innertube.models.response.PlayerResponse
+import com.metrolist.innertubex.InnerTubeLogEvent
 import com.metrolist.innertubex.InnerTubeLogLevel
 import com.metrolist.innertubex.InnerTubeLogger
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
@@ -19,9 +20,11 @@ import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
-import com.metrolist.innertubex.extraction.YtConfigParser
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
-import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.aaditya.melyvio.constants.AudioQuality
 import com.aaditya.melyvio.utils.potoken.PoTokenGenerator
@@ -81,7 +84,6 @@ object InnerTubeXPlayer {
                         hints = hints,
                         excludedClients = excludedClients,
                         audioQuality = audioQuality.toInnerTubeX(connectivityManager),
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
                     ),
                 ) { "InnerTubeX returned no playable stream" }
             check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
@@ -95,6 +97,75 @@ object InnerTubeXPlayer {
                     cause
                 } else {
                     error
+                },
+            )
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
+    /** Asks for the best video up to [maxHeight], then settles for smaller ones if none is offered. */
+    suspend fun videoStreamForPlayback(
+        videoId: String,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager,
+        maxHeight: Int = 720,
+    ): Result<VideoPlaybackData> {
+        var lastError: Throwable? = null
+        for (height in listOf(maxHeight, 480, 360).distinct().filter { it <= maxHeight }) {
+            val result = requestVideoStream(videoId, audioQuality, connectivityManager, height)
+            if (result.isSuccess) return result
+            val error = result.exceptionOrNull()
+            lastError = error
+            if (error is java.io.IOException) break
+        }
+        return Result.failure(lastError ?: IllegalStateException("No video stream"))
+    }
+
+    private suspend fun requestVideoStream(
+        videoId: String,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager,
+        maxHeight: Int,
+    ): Result<VideoPlaybackData> =
+        try {
+            val hints =
+                ContentHints(wantVideo = true, maxVideoHeight = maxHeight)
+                    .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+            val stream =
+                requireNotNull(
+                    bundle().extractor.extract(
+                        videoId = videoId,
+                        hints = hints,
+                        excludedClients = failedStreamClients(videoId),
+                        audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                    ),
+                ) { "InnerTubeX returned no playable stream" }
+            val videoUrl = requireNotNull(stream.videoUrl) { "No direct video stream for $videoId" }
+            check(stream.audioUrl.isNotBlank() && videoUrl.isNotBlank()) { "The stream has no direct address" }
+            Result.success(
+                VideoPlaybackData(
+                    videoId = videoId,
+                    audioUrl = stream.audioUrl,
+                    videoUrl = videoUrl,
+                    width = stream.videoWidth,
+                    height = stream.videoHeight,
+                    streamExpiresInSeconds = stream.secondsUntilExpiry(),
+                    streamClient = stream.clientName,
+                    streamHeaders = stream.headers,
+                    requireBoundedRange = stream.requireBoundedRange,
+                    rangeChunkSizeBytes = stream.rangeChunkSizeBytes,
+                    useRangeChunks = stream.useRangeChunks,
+                ),
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: StreamResolveException) {
+            val cause = error.cause
+            Result.failure(
+                if (error.reason == StreamResolveException.Reason.NETWORK && cause != null) {
+                    cause
+                } else {
+                    IllegalStateException("${error.reason}: ${error.message.orEmpty()}", error)
                 },
             )
         } catch (error: Exception) {
@@ -141,7 +212,7 @@ object InnerTubeXPlayer {
                 throw error
             } catch (error: Exception) {
                 logger.log(
-                    com.metrolist.innertubex.InnerTubeLogEvent(
+                    InnerTubeLogEvent(
                         level = InnerTubeLogLevel.WARN,
                         tag = TAG,
                         message = "old cipher disposal failed",
@@ -160,10 +231,13 @@ object InnerTubeXPlayer {
                             latestTransport.innerTube,
                             remoteStore,
                             logger,
-                        ).withEmbeddedConfigFallback(),
+                            cipherService = cipherService,
+                        ),
                     cipherService = cipherService,
                     innerTube = latestTransport.innerTube,
+                    fallbackStrategy = ContentAwareFallbackStrategy(clientHealth),
                     tokenProvider = tokenProvider,
+                    clientHealthMonitor = clientHealth,
                     logger = logger,
                 )
             ExtractionBundle(latestTransport.generation, cipherService, extractor).also { currentBundle = it }
@@ -202,19 +276,25 @@ object InnerTubeXPlayer {
             override suspend fun close() {
                 poTokenGenerator.close()
             }
+
+            override suspend fun invalidateAttestation() = close()
         }
 
     private val logger =
-        InnerTubeLogger { event ->
-            val details = event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
-            val message = event.message + details.takeUnless { event.details.isEmpty() }.orEmpty()
-            when (event.level) {
-                InnerTubeLogLevel.DEBUG -> Timber.tag(event.tag).d(message)
-                InnerTubeLogLevel.INFO -> Timber.tag(event.tag).i(message)
-                InnerTubeLogLevel.WARN -> Timber.tag(event.tag).w(message)
-                InnerTubeLogLevel.ERROR -> Timber.tag(event.tag).e(message)
+        object : InnerTubeLogger {
+            override fun log(event: InnerTubeLogEvent) {
+                val details = event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
+                val message = event.message + details.takeUnless { event.details.isEmpty() }.orEmpty()
+                when (event.level) {
+                    InnerTubeLogLevel.DEBUG -> Timber.tag(event.tag).d(message)
+                    InnerTubeLogLevel.INFO -> Timber.tag(event.tag).i(message)
+                    InnerTubeLogLevel.WARN -> Timber.tag(event.tag).w(message)
+                    InnerTubeLogLevel.ERROR -> Timber.tag(event.tag).e(message)
+                }
             }
         }
+
+    private val clientHealth = MemoryClientHealth()
 
     class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
@@ -222,6 +302,20 @@ object InnerTubeXPlayer {
         val playbackTracking: PlayerResponse.PlaybackTracking?,
         val format: PlayerResponse.StreamingData.Format,
         val streamUrl: String,
+        val streamExpiresInSeconds: Int,
+        val streamClient: String,
+        val streamHeaders: Map<String, String>,
+        val requireBoundedRange: Boolean,
+        val rangeChunkSizeBytes: Long,
+        val useRangeChunks: Boolean,
+    )
+
+    class VideoPlaybackData(
+        val videoId: String,
+        val audioUrl: String,
+        val videoUrl: String,
+        val width: Int?,
+        val height: Int?,
         val streamExpiresInSeconds: Int,
         val streamClient: String,
         val streamHeaders: Map<String, String>,
@@ -262,22 +356,9 @@ object InnerTubeXPlayer {
 
         private companion object {
             const val PLAYER_CONFIG_URL =
-                "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+                "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
         }
     }
-
-    internal fun YtConfigParser.withEmbeddedConfigFallback(): YtConfigParser =
-        object : YtConfigParser by this {
-            override suspend fun fetchConfig(
-                videoId: String,
-                useLoginCookies: Boolean,
-            ) =
-                try {
-                    this@withEmbeddedConfigFallback.fetchConfig(videoId, useLoginCookies)
-                } catch (_: IllegalStateException) {
-                    this@withEmbeddedConfigFallback.fetchEmbeddedConfig(videoId, useLoginCookies = false)
-                }
-        }
 
     private fun AudioQuality.toInnerTubeX(connectivityManager: ConnectivityManager): InnerTubeXAudioQuality =
         when (this) {
@@ -290,6 +371,12 @@ object InnerTubeXPlayer {
                     InnerTubeXAudioQuality.AUTO
                 }
         }
+
+    private fun ExtractedStream.secondsUntilExpiry(): Int =
+        expiresAt
+            ?.let { ((it.toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds()) / 1000L).toInt() }
+            ?.coerceAtLeast(1)
+            ?: DEFAULT_STREAM_TTL_SECONDS
 
     private fun ExtractedStream.toPlaybackData(): PlaybackData {
         val metadata = mediaMetadata
@@ -359,11 +446,7 @@ object InnerTubeXPlayer {
                     audioTrack = null,
                 ),
             streamUrl = audioUrl,
-            streamExpiresInSeconds =
-                expiresAt
-                    ?.let { ((it.toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds()) / 1000L).toInt() }
-                    ?.coerceAtLeast(1)
-                    ?: DEFAULT_STREAM_TTL_SECONDS,
+            streamExpiresInSeconds = secondsUntilExpiry(),
             streamClient = clientName,
             streamHeaders = headers,
             requireBoundedRange = this.requireBoundedRange,
@@ -373,4 +456,29 @@ object InnerTubeXPlayer {
     }
 }
 
+/** Keeps a short memory of which stream clients failed, so the extractor can rank them. */
+private class MemoryClientHealth : ClientHealthMonitor {
+    private data class Key(val clientId: String, val scope: ClientHealthScope?)
 
+    private val failures = java.util.concurrent.ConcurrentHashMap<Key, Int>()
+
+    override fun scoreAdjustment(
+        clientId: String,
+        scope: ClientHealthScope?,
+    ): Int = -(failures[Key(clientId, scope)] ?: 0).coerceAtMost(5) * 18
+
+    override fun recordSuccess(
+        clientId: String,
+        scope: ClientHealthScope?,
+    ) {
+        failures.remove(Key(clientId, scope))
+    }
+
+    override fun recordFailure(
+        clientId: String,
+        kind: ClientFailureKind,
+        scope: ClientHealthScope?,
+    ) {
+        failures.merge(Key(clientId, scope), 1) { old, one -> old + one }
+    }
+}

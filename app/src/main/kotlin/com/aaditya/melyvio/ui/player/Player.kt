@@ -239,6 +239,15 @@ fun BottomSheetPlayer(
     // BLUR-like colours when the cover is shown full screen (dark picture behind the controls)
     val playerBackground = rememberEffectivePlayerBackground()
     val isFullArt = rememberIsFullArtThumbnail()
+    val videoPlayingNow by playerConnection.service.videoPlaying.collectAsStateWithLifecycle()
+    // With a video playing the maximise button opens the horizontal full screen video instead.
+    val toggleFullScreen: () -> Unit = {
+        if (videoPlayingNow) {
+            VideoFullscreen.enter()
+        } else {
+            isFullScreen = !isFullScreen
+        }
+    }
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT,
@@ -281,7 +290,7 @@ fun BottomSheetPlayer(
             if (isFullScreen && hideStatusBarOnFullscreen) {
                 insetsController.hide(WindowInsetsCompat.Type.statusBars())
                 insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else if (!CinemaMode.enabled.value) {
+            } else if (!CinemaMode.enabled.value && !VideoFullscreen.enabled.value) {
                 // (not while Cinema look is on: it keeps the system bars hidden)
                 insetsController.show(WindowInsetsCompat.Type.statusBars())
             }
@@ -297,7 +306,7 @@ fun BottomSheetPlayer(
             if (window != null) {
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 insetsController.isAppearanceLightStatusBars = !useDarkTheme
-                if (!CinemaMode.enabled.value) {
+                if (!CinemaMode.enabled.value && !VideoFullscreen.enabled.value) {
                     insetsController.show(WindowInsetsCompat.Type.statusBars())
                 }
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -843,7 +852,7 @@ fun BottomSheetPlayer(
                 if (isFullArt) {
                     FullArtBackground(
                         thumbnailUrl = mediaMetadata?.thumbnailUrl,
-                        lyricsMode = showInlineLyrics,
+                        lyricsMode = showInlineLyrics || videoPlayingNow,
                         modifier = Modifier.alpha(backgroundAlpha),
                     )
                 }
@@ -1174,7 +1183,7 @@ fun BottomSheetPlayer(
                         AnimatedContent(targetState = showInlineLyrics, label = "ShareButton") { showLyrics ->
                             if (showLyrics) {
                                 FilledIconButton(
-                                    onClick = { isFullScreen = !isFullScreen },
+                                    onClick = toggleFullScreen,
                                     shape = shareShape,
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
@@ -1294,7 +1303,7 @@ fun BottomSheetPlayer(
                                         .size(40.dp)
                                         .clip(RoundedCornerShape(24.dp))
                                         .background(textButtonColor)
-                                        .clickable { isFullScreen = !isFullScreen },
+                                        .clickable { toggleFullScreen() },
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.fullscreen),

@@ -211,6 +211,11 @@ fun Thumbnail(
     val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
     val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val videoMode by playerConnection.service.videoMode.collectAsStateWithLifecycle()
+    val videoSwitching by playerConnection.service.videoSwitching.collectAsStateWithLifecycle()
+    val videoPlaying by playerConnection.service.videoPlaying.collectAsStateWithLifecycle()
+    val videoFullscreen by VideoFullscreen.enabled.collectAsStateWithLifecycle()
+    val showVideoStage = !isLandscape && videoMode && videoPlaying && !videoFullscreen
 
     // Preferences - computed once
     // Disable swipe for Listen Together guests
@@ -335,6 +340,13 @@ fun Thumbnail(
                         albumTitle = mediaMetadata?.album?.title,
                         textColor = textBackgroundColor
                     )
+                    VideoModeToggle(
+                        isVideo = videoMode,
+                        switching = videoSwitching,
+                        onSelect = playerConnection.service::setVideoMode,
+                        textColor = textBackgroundColor,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                    )
                 }
                 
                 // Thumbnail content
@@ -368,7 +380,13 @@ fun Thumbnail(
                         derivedStateOf { swipeThumbnail && isPlayerExpanded() }
                     }
                     
-                    LazyHorizontalGrid(
+                    if (showVideoStage) {
+                        VideoSurface(
+                            player = playerConnection.player,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
+                            cornerRadius = 16.dp,
+                        )
+                    } else LazyHorizontalGrid(
                         state = thumbnailLazyGridState,
                         rows = GridCells.Fixed(1),
                         flingBehavior = rememberSnapFlingBehavior(thumbnailSnapLayoutInfoProvider),

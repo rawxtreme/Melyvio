@@ -10,11 +10,13 @@ import androidx.media3.common.MediaItem
 import com.aaditya.melyvio.constants.AudioQuality
 import com.aaditya.melyvio.extensions.metadata
 import com.aaditya.melyvio.innertube.YouTube
+import com.aaditya.melyvio.innertube.models.SongItem
 import com.aaditya.melyvio.playback.CachedStreamUrl
 import com.aaditya.melyvio.utils.InnerTubeXPlayer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import kotlin.math.abs
 
 /** Media items that play with video use these uri schemes. Normal items use the plain song id. */
 internal const val VIDEO_AUDIO_SCHEME = "mvaudio"
@@ -32,6 +34,13 @@ internal class VideoUnavailableException(
     message: String,
     cause: Throwable? = null,
 ) : IOException(message, cause)
+
+internal class SongInfo(
+    val title: String,
+    val artists: List<String>,
+    val durationSeconds: Int,
+    val isVideo: Boolean,
+)
 
 internal class VideoStreamInfo(
     val videoId: String,
@@ -51,7 +60,7 @@ internal class VideoStreamInfo(
 internal class VideoStreamResolver(
     private val connectivityManager: ConnectivityManager,
     private val audioQuality: () -> AudioQuality,
-    private val isVideoSong: suspend (String) -> Boolean,
+    private val songInfo: suspend (String) -> SongInfo?,
 ) {
     private val lock = Mutex()
     private val streams =
@@ -80,29 +89,26 @@ internal class VideoStreamResolver(
         lock.withLock {
             peek(mediaId)?.let { return@withLock it }
 
-            val ownVideo = isVideoSong(mediaId)
+            val song = songInfo(mediaId)
             var counterpart: VideoCounterpart? = null
-            if (!ownVideo) {
-                val next =
-                    YouTube.watchNextJson(mediaId).getOrElse {
-                        throw VideoUnavailableException("Could not look up the video for $mediaId", it)
-                    }
-                counterpart = findVideoCounterpart(next, mediaId)
+            var targetId: String? = mediaId.takeIf { song?.isVideo == true }
+
+            if (targetId == null) {
+                counterpart = YouTube.watchNextJson(mediaId).getOrNull()?.let { findVideoCounterpart(it, mediaId) }
+                targetId = counterpart?.videoId
             }
-            val targetId =
-                when {
-                    ownVideo -> mediaId
-                    counterpart != null -> counterpart.videoId
-                    else -> {
-                        markUnavailable(mediaId)
-                        throw VideoUnavailableException("No music video found for $mediaId")
-                    }
-                }
+            if (targetId == null && song != null) {
+                targetId = searchMusicVideo(song, mediaId)
+            }
+            val videoId = targetId ?: throw VideoUnavailableException("no music video found")
 
             val data =
                 InnerTubeXPlayer
-                    .videoStreamForPlayback(targetId, audioQuality(), connectivityManager)
-                    .getOrElse { throw VideoUnavailableException("No video stream for $targetId", it) }
+                    .videoStreamForPlayback(videoId, audioQuality(), connectivityManager)
+                    .getOrElse { error ->
+                        val reason = error.message?.lineSequence()?.firstOrNull()?.take(90).orEmpty()
+                        throw VideoUnavailableException("stream: $reason", error)
+                    }
 
             val ttlSeconds = (data.streamExpiresInSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(MIN_TTL_SECONDS)
             fun stream(url: String) =
@@ -116,7 +122,7 @@ internal class VideoStreamResolver(
                 )
 
             VideoStreamInfo(
-                videoId = targetId,
+                videoId = videoId,
                 audio = stream(data.audioUrl),
                 video = stream(data.videoUrl),
                 width = data.width,
@@ -127,9 +133,66 @@ internal class VideoStreamResolver(
             ).also { info -> synchronized(streams) { streams[mediaId] = info } }
         }
 
+    /** Last resort when YouTube does not link a video to the song: look for it by name. */
+    private suspend fun searchMusicVideo(
+        song: SongInfo,
+        sourceId: String,
+    ): String? {
+        val query = "${song.title} ${song.artists.firstOrNull().orEmpty()}".trim()
+        val items =
+            YouTube
+                .search(query, YouTube.SearchFilter.FILTER_VIDEO)
+                .getOrNull()
+                ?.items
+                .orEmpty()
+                .filterIsInstance<SongItem>()
+        val wantedTitle = normalize(song.title)
+        val wantedArtists = song.artists.map(::normalize).filter { it.isNotEmpty() }
+        if (wantedTitle.isEmpty()) return null
+
+        fun score(item: SongItem): Int {
+            if (item.isEpisode || item.id == sourceId) return -1
+            val title = normalize(item.title)
+            var points =
+                when {
+                    title.contains(wantedTitle) -> 3
+                    title.length >= 4 && wantedTitle.contains(title) -> 2
+                    else -> return -1
+                }
+            val artistMatches =
+                wantedArtists.any { artist ->
+                    title.contains(artist) ||
+                        item.artists.any { normalize(it.name).let { name -> name.contains(artist) || artist.contains(name) } }
+                }
+            if (artistMatches) points += 2
+            val length = item.duration
+            if (length != null && song.durationSeconds > 0) {
+                val gap = abs(length - song.durationSeconds)
+                points += if (gap <= 10) 2 else if (gap <= 30) 1 else -2
+            }
+            if (item.musicVideoType == "MUSIC_VIDEO_TYPE_OMV") points += 1
+            return points
+        }
+
+        return items
+            .map { it to score(it) }
+            .filter { it.second >= MIN_MATCH_SCORE }
+            .maxByOrNull { it.second }
+            ?.first
+            ?.id
+    }
+
+    private fun normalize(text: String): String =
+        text
+            .lowercase()
+            .replace(Regex("\\(.*?\\)|\\[.*?]"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+
     private companion object {
         const val MAX_ENTRIES = 40
         const val EXPIRY_MARGIN_SECONDS = 120
         const val MIN_TTL_SECONDS = 30
+        const val MIN_MATCH_SCORE = 4
     }
 }
